@@ -1,0 +1,407 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Predictive Model Picker — Generalized & Combined Approach</title>
+<style>
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; margin: 32px; line-height: 1.4; }
+  h1 { margin-bottom: 0; }
+  .sub { color: #555; margin-top: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 16px; }
+  .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; background: #fff; }
+  label { font-weight: 600; display: block; margin-bottom: 6px; }
+  select, input[type="number"], input[type="text"] { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 8px; }
+  .row { margin: 12px 0; }
+  .btn { padding: 12px 16px; border: 0; border-radius: 10px; cursor: pointer; background: #111; color: #fff; font-weight: 700; }
+  .btn.secondary { background: #444; }
+  .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #f2f2f2; margin-right: 6px; margin-bottom: 6px; }
+  .muted { color: #666; }
+  .kicker { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: #666; }
+  .list { padding-left: 18px; }
+  .list li { margin-bottom: 6px; }
+  .small { font-size: 12px; color: #666; }
+  .footer { margin-top: 24px; font-size: 12px; color: #777; }
+  .recommendations { margin-top: 20px; }
+  .rec-card { border: 1px solid #e5e5e5; border-radius: 10px; padding: 14px; margin-top: 12px; }
+  .rec-title { font-weight: 800; }
+  .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; background: #fafafa; padding: 2px 6px; border-radius: 6px; }
+</style>
+</head>
+<body>
+  <h1>Predictive Model Picker</h1>
+  <div class="sub">A generalized, ensemble-friendly recommender for choosing predictive modeling approaches across domains.</div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="row">
+        <label for="labelType">Prediction target</label>
+        <select id="labelType">
+          <option>Binary classification</option>
+          <option>Multi-class classification</option>
+          <option>Multi-label classification</option>
+          <option>Regression (numeric)</option>
+          <option>Time-to-event (survival)</option>
+          <option>Ranking / recommendation</option>
+          <option>Forecasting (future values)</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label for="dataType">Primary data type</label>
+        <select id="dataType">
+          <option>Tabular (structured)</option>
+          <option>Time series (per-entity sequence)</option>
+          <option>Text / NLP</option>
+          <option>Image / vision</option>
+          <option>Audio / signals</option>
+          <option>Graph / network</option>
+          <option>Multimodal (mix of types)</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label for="rows">Approx. labeled samples</label>
+        <select id="rows">
+          <option>&lt; 1k</option>
+          <option>1k – 50k</option>
+          <option>50k – 1M</option>
+          <option>&gt; 1M</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label for="features">Approx. features (tabular or engineered)</label>
+        <select id="features">
+          <option>&lt; 20</option>
+          <option>20 – 200</option>
+          <option>200 – 2k</option>
+          <option>&gt; 2k / very high-d</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <label for="interpret">Interpretability priority</label>
+        <select id="interpret">
+          <option>High (must explain)</option>
+          <option>Medium (nice to have)</option>
+          <option>Low (optimize accuracy)</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label for="latency">Latency / compute constraint</label>
+        <select id="latency">
+          <option>Realtime (&lt;50ms)</option>
+          <option>Interactive (0.05–1s)</option>
+          <option>Batch / offline</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label>Data conditions</label>
+        <div><label><input type="checkbox" id="missing"> Substantial missing data</label></div>
+        <div><label><input type="checkbox" id="imbalance"> Class imbalance</label></div>
+        <div><label><input type="checkbox" id="seasonality"> Seasonality / trend (time series)</label></div>
+        <div><label><input type="checkbox" id="leakage"> Time-ordering matters (avoid leakage)</label></div>
+        <div><label><input type="checkbox" id="textgen"> Generative text/image/audio desired</label></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <label for="infra">Infrastructure</label>
+        <select id="infra">
+          <option>Local laptop</option>
+          <option>Single server / VM</option>
+          <option>GPU available</option>
+          <option>Distributed cluster</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label for="regulatory">Regulatory / risk</label>
+        <select id="regulatory">
+          <option>Strict (auditability required)</option>
+          <option>Moderate</option>
+          <option>Low</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <button class="btn" id="recommendBtn">Recommend models</button>
+        <button class="btn secondary" id="resetBtn">Reset</button>
+      </div>
+      <div class="small muted">Tip: Start with the top pick as baseline, then add the ensemble/blend for gains.</div>
+    </div>
+  </div>
+
+  <div class="recommendations" id="recs"></div>
+
+  <div class="footer">
+    <div class="kicker">About</div>
+    This picker suggests ranked model families + workflows for generalized prediction, balancing accuracy, speed, and interpretability.
+    It outputs: (1) Top model families, (2) Ensemble plan, (3) Preprocessing, (4) Validation, and (5) Calibration/monitoring notes.
+  </div>
+
+<script>
+function byId(id){ return document.getElementById(id); }
+
+function recommend(){
+  const labelType = byId('labelType').value;
+  const dataType = byId('dataType').value;
+  const rows = byId('rows').value;
+  const features = byId('features').value;
+  const interpret = byId('interpret').value;
+  const latency = byId('latency').value;
+  const missing = byId('missing').checked;
+  const imbalance = byId('imbalance').checked;
+  const seasonality = byId('seasonality').checked;
+  const leakage = byId('leakage').checked;
+  const textgen = byId('textgen').checked;
+  const infra = byId('infra').value;
+  const regulatory = byId('regulatory').value;
+
+  // Scoring helper
+  function score(){ return {models:[], notes:[], preprocess:[], validate:[], calibrate:[], ensemble:[]}; }
+  const s = score();
+
+  const manyRows = rows === '50k – 1M' || rows === '> 1M';
+  const smallRows = rows === '< 1k' || rows === '1k – 50k';
+  const highDim = features === '> 2k / very high-d' || (dataType === 'Text / NLP');
+  const gpuOK = infra === 'GPU available' || infra === 'Distributed cluster';
+  const strict = regulatory === 'Strict (auditability required)';
+
+  // --- Core recommendations by data type ---
+  if (dataType === 'Tabular (structured)'){
+    if (labelType.includes('classification') || labelType.includes('Ranking')){
+      s.models.push('Gradient Boosted Trees (XGBoost / LightGBM / CatBoost)');
+      s.models.push('Random Forest (baseline)');
+      if (smallRows && highDim) s.models.push('Linear SVM / Logistic Regression with regularization');
+      else s.models.push('Regularized Logistic/Linear Models');
+      if (interpret !== 'High (must explain)') s.models.push('Tabular Neural Nets (MLP) as augment');
+    } else if (labelType.includes('Regression')){
+      s.models.push('Gradient Boosted Trees (LightGBM / XGBoost)');
+      s.models.push('Random Forest Regressor');
+      s.models.push('Elastic Net / Ridge / Lasso (baseline)");
+    } else if (labelType.includes('Time-to-event')) {
+      s.models.push('Cox Proportional Hazards / Random Survival Forest');
+      s.models.push('Gradient Boosted Survival (e.g., CoxBoost)');
+      s.models.push('Parametric AFT models (Weibull/Log-normal)');
+    } else if (labelType.includes('Forecasting')){
+      s.models.push('Feature-based GBM (lags/rolling stats)');
+      s.models.push('ETS / Exponential Smoothing, State-Space models');
+      s.models.push('Prophet-style additive models');
+    }
+    if (strict || interpret === 'High (must explain)'){
+      s.models.unshift('Explainable Boosting Machine (GAM/GA2M)');
+    }
+  }
+
+  if (dataType === 'Time series (per-entity sequence)'){
+    if (labelType.includes('Forecasting')){
+      if (gpuOK && manyRows) s.models.push('Transformers for TS (TFT / Informer-style)');
+      s.models.push('RNN/LSTM/GRU or TCN');
+      s.models.push('Classical: ARIMA/SARIMA, ETS, State-Space');
+      s.models.push('Gradient Boosted Trees on lag features');
+      if (seasonality) s.notes.push('Include seasonal lags and Fourier terms.');
+    } else {
+      s.models.push('Sequence models (LSTM/GRU/TCN)');
+      if (gpuOK) s.models.push('Sequence Transformers (BERT-style for sequences)');
+      s.models.push('Tree models on engineered temporal features');
+    }
+    if (leakage) s.validate.push('Use time-based splits (rolling-origin / expanding window CV).');
+  }
+
+  if (dataType === 'Text / NLP'){
+    if (textgen){
+      if (gpuOK) s.models.push('Seq2Seq / Decoder-only Transformers (fine-tuned)');
+      s.models.push('Prompted LLM with retrieval (RAG) for generation');
+    } else {
+      if (gpuOK) s.models.push('Transformer encoders (BERT/RoBERTa/E5) + linear head');
+      s.models.push('TF-IDF + Linear SVM/LogReg (strong baseline)');
+    }
+    if (smallRows) s.notes.push('Use transfer learning; few-shot or data augmentation.');
+  }
+
+  if (dataType === 'Image / vision'){
+    if (gpuOK){
+      s.models.push('CNNs (ResNet/EfficientNet) fine-tuned');
+      s.models.push('Vision Transformers (ViT) fine-tuned');
+    } else {
+      s.models.push('Precomputed embeddings + tree/linear head');
+    }
+    if (smallRows) s.notes.push('Strong augmentation; freeze base and train head first.');
+  }
+
+  if (dataType === 'Audio / signals'){
+    if (gpuOK){
+      s.models.push('CNN/CRNN on spectrograms');
+      s.models.push('Waveform Transformers or wav2vec-style encoders');
+    } else {
+      s.models.push('MFCC/spectrogram features + GBM/SVM baseline');
+    }
+  }
+
+  if (dataType === 'Graph / network'){
+    if (gpuOK) s.models.push('Graph Neural Networks (GCN/GraphSAGE/GAT)');
+    s.models.push('Graph features + GBM/LogReg (baseline)');
+  }
+
+  if (dataType === 'Multimodal (mix of types)'){
+    if (gpuOK){
+      s.models.push('Multimodal Transformers (late fusion)');
+    }
+    s.models.push('Separate expert models per modality + stacking/blending');
+    s.notes.push('Normalize/align sampling across modalities; handle missing modalities gracefully.');
+  }
+
+  // --- Adjustments by constraints ---
+  if (interpret === 'High (must explain)' || strict){
+    s.notes.push('Prefer interpretable models or post-hoc explanations with rigorous audit trails.');
+    s.models = s.models.filter((m, idx) => s.models.indexOf(m) === idx);
+  }
+
+  if (latency === 'Realtime (<50ms)'){
+    s.notes.push('Favor small trees/linear models or distilled neural nets; precompute features.');
+    s.models.push('Calibrated Logistic/Linear models for ultra-low latency');
+  } else if (latency === 'Interactive (0.05–1s)'){
+    s.notes.push('GBMs often fit within this budget with optimized inference.');
+  } else {
+    s.notes.push('Batch scoring allows heavier ensembles and larger transformers.');
+  }
+
+  if (missing){
+    s.preprocess.push('Impute missing values (median for numeric, mode/constant for categorical)');
+    s.preprocess.push('Consider models robust to missingness (CatBoost, EBM)');
+  }
+
+  if (imbalance && (labelType.includes('classification'))){
+    s.preprocess.push('Handle imbalance: class weights, focal loss, or resampling (SMOTE)');
+    s.validate.push('Use stratified splits and PR-AUC as primary metric');
+  }
+
+  // Generic preprocessing
+  if (dataType === 'Tabular (structured)' || dataType === 'Time series (per-entity sequence)'){
+    s.preprocess.push('Scale numeric features if using linear/SVM/NN; trees do not require scaling');
+    s.preprocess.push('One-hot/target encode categoricals (CatBoost handles natively)');
+  }
+  if (dataType === 'Text / NLP'){
+    s.preprocess.push('Clean text minimally; keep emojis/casing if informative');
+    s.preprocess.push('For classical baselines, use TF-IDF with n-grams');
+  }
+  if (dataType === 'Image / vision'){
+    s.preprocess.push('Standard augmentations (flip/crop/jitter); normalize by dataset stats');
+  }
+  if (dataType === 'Audio / signals'){
+    s.preprocess.push('Compute spectrograms/MFCC; apply time/freq masking augmentation');
+  }
+  if (dataType === 'Graph / network'){
+    s.preprocess.push('Construct graph with meaningful edges; create node/edge features');
+  }
+
+  // Validation
+  if (!s.validate.length){
+    if (dataType === 'Time series (per-entity sequence)' || leakage){
+      s.validate.push('Time-series CV (rolling/expanding) to avoid leakage');
+    } else {
+      s.validate.push('K-fold or stratified K-fold CV (5–10 folds)');
+    }
+  }
+
+  // Calibration / monitoring
+  s.calibrate.push('Calibrate predicted probabilities (Platt/Isotonic) when needed');
+  s.calibrate.push('Track data drift, label drift, and performance by segment');
+  s.calibrate.push('Use SHAP/Permutation importance for global feature insights');
+
+  // Ensemble plan
+  s.ensemble.push('Stack/Blend: GBM + linear/SVM baseline; add NN/Transformer when applicable');
+  s.ensemble.push('Snapshot ensembling or cross-validated stacking for stability');
+  if (labelType.includes('Forecasting')) s.ensemble.push('Combine statistical (ETS) + ML (GBM) + deep (TFT/LSTM) forecasts');
+
+  // Deduplicate models while preserving order
+  s.models = [...new Set(s.models)];
+
+  // Rank heuristic: prioritize by common empirical strength for setting
+  function rankModels(models){
+    const order = [
+      'Gradient Boosted Trees (LightGBM / XGBoost)',
+      'Gradient Boosted Trees (XGBoost / LightGBM / CatBoost)',
+      'Explainable Boosting Machine (GAM/GA2M)',
+      'Random Forest (baseline)',
+      'Elastic Net / Ridge / Lasso (baseline)',
+      'Regularized Logistic/Linear Models',
+      'Linear SVM / Logistic Regression with regularization',
+      'Tabular Neural Nets (MLP) as augment',
+      'Feature-based GBM (lags/rolling stats)',
+      'ETS / Exponential Smoothing, State-Space models',
+      'Prophet-style additive models',
+      'RNN/LSTM/GRU or TCN',
+      'Transformers for TS (TFT / Informer-style)',
+      'Transformer encoders (BERT/RoBERTa/E5) + linear head',
+      'TF-IDF + Linear SVM/LogReg (strong baseline)',
+      'Seq2Seq / Decoder-only Transformers (fine-tuned)',
+      'Prompted LLM with retrieval (RAG) for generation',
+      'CNNs (ResNet/EfficientNet) fine-tuned',
+      'Vision Transformers (ViT) fine-tuned',
+      'Precomputed embeddings + tree/linear head',
+      'CNN/CRNN on spectrograms',
+      'Waveform Transformers or wav2vec-style encoders',
+      'MFCC/spectrogram features + GBM/SVM baseline',
+      'Graph Neural Networks (GCN/GraphSAGE/GAT)',
+      'Graph features + GBM/LogReg (baseline)',
+      'Cox Proportional Hazards / Random Survival Forest',
+      'Gradient Boosted Survival (e.g., CoxBoost)',
+      'Parametric AFT models (Weibull/Log-normal)',
+    ];
+    return models.sort((a,b)=> order.indexOf(a) - order.indexOf(b));
+  }
+  s.models = rankModels(s.models);
+
+  // Render
+  const recs = byId('recs');
+  recs.innerHTML = '';
+  function block(title, items){
+    if (!items || !items.length) return '';
+    const list = items.map(x=> `<li>${x}</li>`).join('');
+    return `<div class="rec-card"><div class="rec-title">${title}</div><ul class="list">${list}</ul></div>`;
+  }
+  const titleLine = `<div class="kicker">Your inputs</div>
+    <div class="pill">${labelType}</div>
+    <div class="pill">${dataType}</div>
+    <div class="pill">Rows: ${rows}</div>
+    <div class="pill">Features: ${features}</div>
+    <div class="pill">Interpretability: ${interpret}</div>
+    <div class="pill">Latency: ${latency}</div>
+    ${missing?'<div class="pill">Missing data</div>':''}
+    ${imbalance?'<div class="pill">Class imbalance</div>':''}
+    ${seasonality?'<div class="pill">Seasonality</div>':''}
+    ${leakage?'<div class="pill">Time-ordering</div>':''}
+    ${textgen?'<div class="pill">Generative</div>':''}
+    <div class="pill">Infra: ${infra}</div>
+    <div class="pill">Risk: ${regulatory}</div>`;
+  recs.insertAdjacentHTML('beforeend', `<div class="card">${titleLine}</div>`);
+  recs.insertAdjacentHTML('beforeend', block('Top model families (ranked)', s.models));
+  recs.insertAdjacentHTML('beforeend', block('Ensemble plan', s.ensemble));
+  recs.insertAdjacentHTML('beforeend', block('Preprocessing checklist', s.preprocess));
+  recs.insertAdjacentHTML('beforeend', block('Validation & metrics', s.validate));
+  recs.insertAdjacentHTML('beforeend', block('Calibration & monitoring', s.calibrate));
+  if (s.notes.length) recs.insertAdjacentHTML('beforeend', block('Notes & tips', s.notes));
+}
+
+function resetForm(){
+  ['labelType','dataType','rows','features','interpret','latency','infra','regulatory']
+    .forEach(id => byId(id).selectedIndex = 0);
+  ['missing','imbalance','seasonality','leakage','textgen']
+    .forEach(id => byId(id).checked = false);
+  byId('recs').innerHTML = '';
+}
+
+byId('recommendBtn').addEventListener('click', recommend);
+byId('resetBtn').addEventListener('click', resetForm);
+</script>
+</body>
+</html>
